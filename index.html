@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>文本去重工具</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      background: #f3f4f6;
+      color: #111827;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 960px;
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 20px 40px rgba(15, 23, 42, 0.1);
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 24px;
+    }
+
+    .subtitle {
+      margin-bottom: 20px;
+      font-size: 14px;
+      color: #6b7280;
+    }
+
+    .panes {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .pane-title {
+      font-size: 14px;
+      margin-bottom: 6px;
+      color: #4b5563;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .textarea-wrapper {
+      position: relative;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 260px;
+      resize: vertical;
+      border-radius: 10px;
+      border: 1px solid #d1d5db;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      line-height: 1.5;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
+      background-color: #f9fafb;
+    }
+
+    textarea:focus {
+      border-color: #6366f1;
+      box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.3);
+      background-color: #ffffff;
+    }
+
+    .badge {
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #f3f4ff;
+      color: #4f46e5;
+    }
+
+    .badge.gray {
+      background: #f3f4f6;
+      color: #4b5563;
+    }
+
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 14px;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .left-buttons,
+    .right-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      border-radius: 999px;
+      border: none;
+      padding: 8px 14px;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.12s ease;
+      white-space: nowrap;
+    }
+
+    button.primary {
+      background: #4f46e5;
+      color: white;
+      box-shadow: 0 10px 20px rgba(79, 70, 229, 0.25);
+    }
+
+    button.primary:hover {
+      background: #4338ca;
+      transform: translateY(-1px);
+      box-shadow: 0 16px 30px rgba(79, 70, 229, 0.35);
+    }
+
+    button.secondary {
+      background: #e5e7eb;
+      color: #111827;
+    }
+
+    button.secondary:hover {
+      background: #d1d5db;
+      transform: translateY(-1px);
+    }
+
+    button.ghost {
+      background: transparent;
+      color: #4b5563;
+    }
+
+    button.ghost:hover {
+      background: #e5e7eb;
+      transform: translateY(-1px);
+    }
+
+    button:active {
+      transform: translateY(0);
+      box-shadow: none;
+    }
+
+    .chip {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #f3f4f6;
+      color: #4b5563;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .chip span {
+      font-weight: 600;
+      color: #111827;
+    }
+
+    .footer {
+      margin-top: 18px;
+      font-size: 12px;
+      color: #9ca3af;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .mode-select {
+      font-size: 12px;
+      border-radius: 999px;
+      border: 1px solid #e5e7eb;
+      padding: 4px 8px;
+      background: #f9fafb;
+      outline: none;
+    }
+
+    @media (max-width: 800px) {
+      .panes {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      background: #111827;
+      color: white;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .count {
+      font-size: 12px;
+      color: #6b7280;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>文本去重工具</h1>
+    <div class="subtitle">按行去重，支持多种排序与 TXT 导入/导出。适合处理列表、句子、日志、题目等文本。</div>
+
+    <div class="panes">
+      <!-- 左侧：原始文本 -->
+      <div>
+        <div class="pane-title">
+          <span>原始文本</span>
+          <span class="badge gray"><span id="inputLines">0</span> 行</span>
+        </div>
+        <div class="textarea-wrapper">
+          <textarea id="inputText" placeholder="在这里粘贴或输入要去重的文本，一行一条内容。"></textarea>
+        </div>
+      </div>
+
+      <!-- 右侧：去重结果 -->
+      <div>
+        <div class="pane-title">
+          <span>去重结果</span>
+          <span class="badge"><span id="outputLines">0</span> 行（已去重）</span>
+        </div>
+        <div class="textarea-wrapper">
+          <textarea id="outputText" placeholder="点击下方“去重”按钮后，在这里查看结果。" readonly></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- 工具栏 -->
+    <div class="toolbar">
+      <div class="left-buttons">
+        <button class="primary" id="dedupeBtn">
+          🔁 去重
+        </button>
+        <button class="secondary" id="copyBtn">
+          📋 复制结果
+        </button>
+        <button class="ghost" id="importBtn">
+          ⬆️ 导入 TXT
+        </button>
+        <button class="ghost" id="downloadBtn">
+          ⬇️ 下载结果 TXT
+        </button>
+        <button class="ghost" id="clearBtn">
+          🧹 清空
+        </button>
+      </div>
+
+      <div class="right-info">
+        <div class="chip">
+          模式：
+          <select id="modeSelect" class="mode-select">
+            <option value="line">按行去重</option>
+            <option value="trimmedLine">按去空格后的行去重</option>
+            <option value="caseInsensitive">忽略大小写去重</option>
+          </select>
+        </div>
+        <div class="chip">
+          排序：
+          <select id="sortSelect" class="mode-select">
+            <option value="none">不排序</option>
+            <option value="asc">字母 A → Z</option>
+            <option value="desc">字母 Z → A</option>
+            <option value="lenAsc">长度 短 → 长</option>
+            <option value="lenDesc">长度 长 → 短</option>
+          </select>
+        </div>
+        <div class="count">
+          去重前 <span id="totalCount">0</span> 条 · 去重后 <span id="uniqueCount">0</span> 条
+        </div>
+      </div>
+    </div>
+
+    <div id="stats" style="margin-top: 12px; font-size: 13px; color: #4b5563;">
+      重复行数：<span id="duplicateCount">0</span> 条 ｜ 重复率：<span id="duplicateRate">0%</span>
+    </div>
+
+    <div class="footer">
+      <span>Tip：空行会自动忽略，去重结果保留第一条出现的内容。</span>
+      <span>Made with Vibe Coding ⚡</span>
+    </div>
+  </div>
+
+  <!-- 隐藏的文件输入 -->
+  <input type="file" id="fileInput" accept=".txt" style="display: none;" />
+
+  <!-- 右下角提示 -->
+  <div class="toast" id="toast">已复制到剪贴板</div>
+
+  <script>
+    const inputText = document.getElementById('inputText');
+    const outputText = document.getElementById('outputText');
+    const inputLinesEl = document.getElementById('inputLines');
+    const outputLinesEl = document.getElementById('outputLines');
+    const totalCountEl = document.getElementById('totalCount');
+    const uniqueCountEl = document.getElementById('uniqueCount');
+    const dedupeBtn = document.getElementById('dedupeBtn');
+    const copyBtn = document.getElementById('copyBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const modeSelect = document.getElementById('modeSelect');
+    const toast = document.getElementById('toast');
+    const importBtn = document.getElementById('importBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const fileInput = document.getElementById('fileInput');
+
+    function updateInputCount() {
+      const text = inputText.value;
+      const lines = text.split(/\r?\n/);
+      const nonEmptyLines = lines.filter(line => line.trim() !== '');
+      inputLinesEl.textContent = nonEmptyLines.length;
+      totalCountEl.textContent = nonEmptyLines.length;
+    }
+
+    inputText.addEventListener('input', updateInputCount);
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add('show');
+      setTimeout(() => {
+        toast.classList.remove('show');
+      }, 1500);
+    }
+
+    function dedupe() {
+      const mode = modeSelect.value;
+      const text = inputText.value;
+      const lines = text.split(/\r?\n/);
+
+      const seen = new Set();
+      const result = [];
+
+      for (let line of lines) {
+        const raw = line;
+        let key = line;
+
+        // 跳过全空行
+        if (raw.trim() === '') continue;
+
+        if (mode === 'trimmedLine') {
+          key = line.trim();
+        } else if (mode === 'caseInsensitive') {
+          key = line.toLowerCase();
+        }
+
+        if (!seen.has(key)) {
+          seen.add(key);
+          result.push(raw);
+        }
+      }
+
+      // 读取排序选项
+      const sortMode = document.getElementById('sortSelect')?.value || 'none';
+
+      // 拷贝一份结果用于排序
+      let finalResult = [...result];
+
+      // 排序逻辑
+      if (sortMode === 'asc') {
+        // 字母 A → Z
+        finalResult.sort((a, b) => a.localeCompare(b));
+      } else if (sortMode === 'desc') {
+        // 字母 Z → A
+        finalResult.sort((a, b) => b.localeCompare(a));
+      } else if (sortMode === 'lenAsc') {
+        // 长度 短 → 长（长度相同按字母排序）
+        finalResult.sort((a, b) => {
+          const diff = a.length - b.length;
+          return diff !== 0 ? diff : a.localeCompare(b);
+        });
+      } else if (sortMode === 'lenDesc') {
+        // 长度 长 → 短（长度相同按字母排序）
+        finalResult.sort((a, b) => {
+          const diff = b.length - a.length;
+          return diff !== 0 ? diff : a.localeCompare(b);
+        });
+      }
+
+      // 输出结果
+      const output = finalResult.join('\n');
+      outputText.value = output;
+
+      const nonEmptyOutputLines = finalResult.length;
+      outputLinesEl.textContent = nonEmptyOutputLines;
+      uniqueCountEl.textContent = nonEmptyOutputLines;
+
+      // 计算原始行数（忽略空行）
+      const nonEmptyInputLines = lines.filter(line => line.trim() !== '').length;
+      const originalCount = nonEmptyInputLines;
+      const uniqueCount = nonEmptyOutputLines;
+      const duplicateCount = originalCount - uniqueCount;
+      const duplicateRate = originalCount === 0
+        ? 0
+        : ((duplicateCount / originalCount) * 100).toFixed(1);
+
+      // 更新到页面
+      const duplicateCountEl = document.getElementById('duplicateCount');
+      const duplicateRateEl = document.getElementById('duplicateRate');
+      if (duplicateCountEl && duplicateRateEl) {
+        duplicateCountEl.textContent = duplicateCount;
+        duplicateRateEl.textContent = duplicateRate + '%';
+      }
+    }
+
+    function copyOutput() {
+      const text = outputText.value;
+      if (!text.trim()) {
+        showToast('没有可复制的内容');
+        return;
+      }
+      navigator.clipboard.writeText(text)
+        .then(() => showToast('已复制到剪贴板'))
+        .catch(() => showToast('复制失败，请手动复制'));
+    }
+
+    function clearAll() {
+      inputText.value = '';
+      outputText.value = '';
+      inputLinesEl.textContent = '0';
+      outputLinesEl.textContent = '0';
+      totalCountEl.textContent = '0';
+      uniqueCountEl.textContent = '0';
+
+      const duplicateCountEl = document.getElementById('duplicateCount');
+      const duplicateRateEl = document.getElementById('duplicateRate');
+      if (duplicateCountEl && duplicateRateEl) {
+        duplicateCountEl.textContent = '0';
+        duplicateRateEl.textContent = '0%';
+      }
+    }
+
+    function importFromFile() {
+      fileInput.value = ''; // 重置选择
+      fileInput.click();
+    }
+
+    function handleFileChange(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      if (file.type && file.type !== 'text/plain') {
+        showToast('请选择 .txt 文本文件');
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        inputText.value = ev.target.result || '';
+        updateInputCount();
+        showToast('已导入 TXT 内容');
+      };
+      reader.onerror = function() {
+        showToast('读取文件失败');
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    function downloadResult() {
+      const text = outputText.value;
+      if (!text.trim()) {
+        showToast('没有可下载的内容');
+        return;
+      }
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const now = new Date();
+      const ts = now.toISOString().slice(0, 19).replace(/[:T]/g, '-');
+      a.href = url;
+      a.download = `deduped-${ts}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('已下载结果 TXT');
+    }
+
+    dedupeBtn.addEventListener('click', dedupe);
+    copyBtn.addEventListener('click', copyOutput);
+    clearBtn.addEventListener('click', clearAll);
+    importBtn.addEventListener('click', importFromFile);
+    downloadBtn.addEventListener('click', downloadResult);
+    fileInput.addEventListener('change', handleFileChange);
+
+    // 支持 Ctrl+Enter 快捷去重
+    inputText.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+        dedupe();
+      }
+    });
+  </script>
+</body>
+</html>
